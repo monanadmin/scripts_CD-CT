@@ -27,7 +27,7 @@ then
    echo ""
    echo "${0} EXP RES_MESH LABELI FCST"
    echo ""
-   echo "EXP         :: Initial or lateral boundary condition dataset (GFS or ERA)"
+   echo "EXP         :: Initial or lateral boundary condition dataset (GFS, ERA or IFS)"
    echo "RES_MESH    :: Number of horizontal grid cells (global) or regional mesh identifier (e.g., 655362 for the ~30 km mesh)"
    echo "LABELI      :: Forecast initialization date and time (YYYYMMDDHH), e.g., 2026080100"
    echo "FCST        :: Forecast length in hours (e.g., 24, 36, 48, etc.)"
@@ -172,9 +172,8 @@ cd ${SCRIPTS}
 
 
 # Creating the x1.${RES}.static.nc file once, if does not exist yet:---------------
-if [[ ${EXP} == "GFS" || ${EXP} == "ERA" ]]; then
-   if [ ! -s ${DATAIN}/fixed/x1.${RES}.static.nc ]
-   then
+if [[ ${EXP} == "GFS" || ${EXP} == "ERA" || ${EXP} == "IFS" ]]; then
+   if [ ! -s ${DATAIN}/fixed/x1.${RES}.static.nc ]; then
       echo -e "${GREEN}==>${NC} Creating static.bash for submiting init_atmosphere to create x1.${RES}.static.nc...\n"
       time ./make_static.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
    else
@@ -182,46 +181,40 @@ if [[ ${EXP} == "GFS" || ${EXP} == "ERA" ]]; then
    fi
 else
    echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
-   echo -e  "${RED}==>${NC} Static phase fails! Please select EXP=GFS or EXP=ERA.\n"
+   echo -e  "${RED}==>${NC} Static phase fails! Please select EXP=GFS, EXP=ERA or EXP=IFS.\n"
    echo -e  "${RED}==>${NC} Exiting script. \n"
    exit 1
 fi
 
 
 # Degrib phase:---------------------------------------------------------------------
-if [[ ${EXP} == "GFS" ]]
-then
-   echo -e  "${GREEN}==>${NC} Submitting Degrib for GFS data...\n"
+echo -e  "${GREEN}==>${NC} Submitting Degrib for ${EXP} data...\n"
+if [[ ${EXP} == "GFS" ]]; then
    time ./make_degrib_GFS.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
-elif [[ ${EXP} == "ERA" ]]
-then
-   echo -e  "${GREEN}==>${NC} Submitting Degrib for ERA data...\n"
+elif [[ ${EXP} == "ERA" ]]; then
    time ./make_degrib_ERA5.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
+elif [[ ${EXP} == "IFS" ]]; then
+   time ./make_degrib_IFS.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
 else
    echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
-   echo -e  "${RED}==>${NC} Degrib phase fails! Please select EXP=GFS or EXP=ERA.\n"
+   echo -e  "${RED}==>${NC} Degrib phase fails! Please select EXP=GFS, EXP=ERA or EXP=IFS.\n"
    echo -e  "${RED}==>${NC} Exiting script. \n"
    exit 1
 fi
 #----------------------------------------------------------------------------------
 
 
-
-
 # Init Atmosphere phase:------------------------------------------------------------
-if [[ ${EXP} == "GFS" || ${EXP} == "ERA" ]]; then
+if [[ ${EXP} == "GFS" || ${EXP} == "ERA" || ${EXP} == "IFS" ]]; then
    echo -e  "\n${GREEN}==>${NC} Submitting Init Atmosphere for real case...\n"
    time ./make_initatmos.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
 else
    echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
-   echo -e  "${RED}==>${NC} Init Atmosphere phase fails! Please select EXP=GFS or EXP=ERA.\n"
+   echo -e  "${RED}==>${NC} Init Atmosphere phase fails! Please select EXP=GFS, EXP=ERA or EXP=IFS.\n"
    echo -e  "${RED}==>${NC} Exiting script. \n"
    exit 1
 fi
 #----------------------------------------------------------------------------------
-
-
-
 
 
 # LBCs phase:------------------------------------------------------------

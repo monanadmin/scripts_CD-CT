@@ -130,6 +130,14 @@ fi
 sed -e "s,#LABELI#,${start_date},g;s,#GEODAT#,${GEODATA},g;s,#RES#,${RES},g;s,#EXP#,${EXP},g;s,#BLEND_BDY_TERRAIN#,${BLEND_BDY_TERRAIN},g" \
     ${SCRIPTS}/namelists/${MONANVERSION}/namelist.init_atmosphere.TEMPLATE > ${DIRRUN}/namelist.init_atmosphere
 
+#IFS default namelist - config_nfglevels=15 and config_use_spechumd=false
+if [[ ${EXP} == "IFS" ]]; then
+    sed -i \
+        -e 's/config_use_spechumd[[:space:]]*=[[:space:]]*true/config_use_spechumd = false/' \
+        -e 's/config_nfglevels[[:space:]]*=[[:space:]]*35/config_nfglevels = 15/' \
+        ${DIRRUN}/namelist.init_atmosphere
+fi
+
 sed -e "s,#RES#,${RES},g" \
     ${SCRIPTS}/namelists/${MONANVERSION}/streams.init_atmosphere.TEMPLATE > ${DIRRUN}/streams.init_atmosphere
 
