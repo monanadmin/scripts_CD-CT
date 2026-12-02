@@ -118,10 +118,16 @@ if [[ $MODERUN == "R" ]]; then
    dt=$((LBCINT / 3600))
    for ((hour=0; hour<=FCST; hour+=dt)); do
       valid_date=$(date -u -d "${YYYYMMDDHHi:0:4}-${YYYYMMDDHHi:4:2}-${YYYYMMDDHHi:6:2} ${YYYYMMDDHHi:8:2}:00:00 UTC ${hour} hour" +"%Y%m%d%H")
-      echo "Temporarily copying ${EXP} data: ${NAMECIFILE} - ${valid_date}"
+      # Update filename for each forecast hour
+      if [ "${EXP}" = "IFS" ]; then
+         NAMECIFILE1="${EXP}.${YYYYMMDDHHi}_${valid_date}.grib1"
+      elif [ "${EXP}" = "ERA5" ]; then
+	 NAMECIFILE1=""      #future unifed version
+      fi
+      echo "Temporarily copying ${EXP} data: ${NAMECIFILE1} - ${valid_date}"
       if [ ! -s "${BNDDIR}/${NAMECIFILE1}" ]
       then
-         echo -e "${RED}==>${NC} ${EXP} data not found for ${valid_date}."
+         echo -e "\n${RED}==>${NC} ${EXP} data not found for ${valid_date}"
          exit 1
       fi
       cp -f "${BNDDIR}/${NAMECIFILE1}" "${DATAIN}/${YYYYMMDDHHi}/"
