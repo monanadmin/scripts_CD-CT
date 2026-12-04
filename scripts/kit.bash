@@ -8,6 +8,7 @@ nedit \
 ./make_*.bash \
 ./3.run_model.bash \
 ./4.run_post*.bash \
+./submit_singlePost.bash \
 ./setenv.bash \
 ./run_subset.bash \
 ./link_grib.csh \
