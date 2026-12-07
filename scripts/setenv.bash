@@ -2,16 +2,20 @@
 umask 022
 
 # Choose the simulation mode:
-export MODERUN=G     # R=Regional simulation and G=Global simulation.
+export MODERUN=G     # R :: Regional simulation 
+                     # G :: Global simulation.
+
 export LBCINT=10800  # Interval (seconds) for updating lateral boundary conditions (when regional mode).
+
 export MONAN_VERSION=2.0.0-rc
 
-
-export OPERACAO=true # true  :: uses a submission scheme for simultaneous post-processing tasks
-                     #          post-processing are submitted as soon as the model outputs become 
-                     #          available. Made specifically for use in operation.
-                     # false :: uses a conventional post-processing scheme, it is executed manually, 
-                     #          after the model has finished running completely.
+export POST_SIMULT=true # true  :: uses a submission scheme for simultaneous post-processing tasks
+                        #          post-processing are submitted as soon as the model outputs become 
+                        #          available. Made specifically for use in operation. In this case,
+                        #          do not use any 4th script (4.run_post*.bash).
+                        # false :: uses a conventional post-processing scheme (4.run_post*.bash), 
+                        #          it is executed manually, after the model has finished running 
+                        #          completely.
                      
 
 export monan_branch=${monan_branch:=${MONAN_VERSION}}

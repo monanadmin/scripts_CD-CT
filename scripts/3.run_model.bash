@@ -294,7 +294,7 @@ ulimit -s unlimited
 cd ${DIRRUN}
 . ${SCRIPTS}/setenv.bash
 
-if ${OPERACAO}
+if ${POST_SIMULT}
 then
    ${SCRIPTS}/make_postWatcher.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
 fi
@@ -377,7 +377,7 @@ do
 done
 
 chmod -R 755 ${DATAOUT}/${YYYYMMDDHHi}/Model/*
-if ! ${OPERACAO}
+if ! ${POST_SIMULT}
 then
    rm -fr ${DIRRUN}
 fi
