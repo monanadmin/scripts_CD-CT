@@ -2,9 +2,23 @@
 umask 022
 
 # Choose the simulation mode:
-export MODERUN=G     # R=Regional simulation and G=Global simulation.
-export LBCINT=10800  # Interval (seconds) for updating lateral boundary conditions (when regional mode).
-export MONAN_VERSION=2.0.0-rc
+export MODERUN=G                 # R :: Regional simulation 
+                                 # G :: Global simulation.
+
+export LBCINT=10800              # Interval (seconds) for updating lateral boundary conditions (when regional mode).
+
+export MONAN_VERSION=2.0.0-rc    # Choose your MONAN version to run here, it will work if you did not
+                                 # export any values to monan_branch variable before.
+
+export POST_SIMULT=false         # true  :: uses a submission scheme for simultaneous post-processing tasks,
+                                 #          post-processing are submitted as soon as the model outputs become
+                                 #          available. Made specifically for use in operation. In this case,
+                                 #          do not use any 4th script (4.run_post*.bash). It will use always
+                                 #          MPASSIT post-processing.
+                                 # false :: uses a conventional post-processing scheme (4.run_post*.bash),
+                                 #          it is executed manually, after the model has finished running
+                                 #          completely.
+                     
 
 export monan_branch=${monan_branch:=${MONAN_VERSION}}
 export convertmpas_branch=${convertmpas_branch:=1.2.0}
@@ -74,9 +88,9 @@ export SYSTEM_KEYC="${SCHEDULER_SYSTEM}_${HOSTNAME}_${COMPILER}"
 # Put your directories:
 export DIR_SCRIPTS=$(dirname $(dirname $(pwd)))
 export DIR_DADOS=${DIR_SCRIPTS}
-export MONANDIR=/lustre/projetos/monan_adm/carlos.souza/issues/1015-GCC-scripts-correctin/NOVO/scripts_CD-CT/sources/MONAN-Model_${monan_branch}
-export CONVERT_MPAS_DIR=/lustre/projetos/monan_adm/carlos.souza/issues/1015-GCC-scripts-correctin/NOVO/scripts_CD-CT/sources/convert_mpas_${convertmpas_branch}
-export MPASSIT_DIR=/lustre/projetos/monan_adm/carlos.souza/issues/1015-GCC-scripts-correctin/NOVO/scripts_CD-CT/sources/MPASSIT_${mpassit_branch}
+export MONANDIR=/lustre/projetos/monan_adm/carlos.souza/issues/scripts-CDCT-MPASSIT-simultaneo/post_simultaneous/sources/MONAN-Model_${monan_branch}
+export CONVERT_MPAS_DIR=/lustre/projetos/monan_adm/carlos.souza/issues/scripts-CDCT-MPASSIT-simultaneo/post_simultaneous/sources/convert_mpas_${convertmpas_branch}
+export MPASSIT_DIR=/lustre/projetos/monan_adm/carlos.souza/issues/scripts-CDCT-MPASSIT-simultaneo/post_simultaneous/sources/MPASSIT_${mpassit_branch}
 export myDIR=$(basename $(dirname $(pwd)))
 
 # Workaround for 'module purge' failing with 'set -e' when Conda aliases are undefined.

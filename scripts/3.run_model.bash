@@ -75,6 +75,8 @@ VARTABLE=".OPER"
 export DIRRUN=${DIRHOMED}/run.${YYYYMMDDHHi}; rm -fr ${DIRRUN}; mkdir -p ${DIRRUN}
 #------------------------------------------------------------------------------------
 
+
+
 # Variables for flex outpout interval from streams.atmosphere------------------------
 t_strout=$(cat ${SCRIPTS}/namelists/${MONANVERSION}/streams.atmosphere.TEMPLATE | sed -n '/<stream name="diagnostics"/,/<\/stream>/s/.*output_interval="\([^"]*\)".*/\1/p')
 t_stroutsec=$(echo ${t_strout} | awk -F: '{print ($1 * 3600) + ($2 * 60) + $3}')
@@ -292,6 +294,12 @@ ulimit -s unlimited
 cd ${DIRRUN}
 . ${SCRIPTS}/setenv.bash
 
+if ${POST_SIMULT}
+then
+   ${SCRIPTS}/make_postWatcher.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
+fi
+
+
 date
 beg_secs=\`date +"%s"\`
 
@@ -320,6 +328,7 @@ cp -f ${MONANDIR}/README.md                      ${DATAOUT}/${YYYYMMDDHHi}/Model
 cp -f     log.atmosphere.*                       ${DATAOUT}/${YYYYMMDDHHi}/Model/logs
 cp -f namelist.atmosphere                        ${DATAOUT}/${YYYYMMDDHHi}/Model/logs
 cp -f stream*                                    ${DATAOUT}/${YYYYMMDDHHi}/Model/logs
+touch ${DIRRUN}/done.txt
 EOF0
 chmod a+x ${DIRRUN}/model.bash
 
@@ -368,5 +377,8 @@ do
 done
 
 chmod -R 755 ${DATAOUT}/${YYYYMMDDHHi}/Model/*
-rm -fr ${DIRRUN}
+if ! ${POST_SIMULT}
+then
+   rm -fr ${DIRRUN}
+fi
 echo -e "\n$(basename "$0") completed successfully.\n"

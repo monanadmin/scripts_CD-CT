@@ -90,6 +90,17 @@ export MPASSIT_nthreads=1
 export MPASSIT_ncpexec=128  # <------ qtde cores por mpassit NAO ALTERAR!
 export MPASSIT_jobname="Post.MPASSIT"
 export MPASSIT_walltime="8:00:00"
+export MPASSIT_single_ncpexec=256
+# Oper single post parameters:
+export MPASSIT_SP_QUEUE="aux"
+export MPASSIT_SP_ncores=256
+export MPASSIT_SP_nnodes=1
+export MPASSIT_SP_ncpus=256
+export MPASSIT_SP_ncpn=256
+export MPASSIT_SP_nthreads=1
+export MPASSIT_SP_ncpexec=256  
+export MPASSIT_SP_jobname="Post.MPASSIT"
+export MPASSIT_SP_walltime="8:00:00"
 
 # Subset phase:
 export SUBSET_QUEUE="pesqextra"
