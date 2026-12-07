@@ -354,7 +354,7 @@ enddate=$(date -u -d "@$(( ini + FCST*3600 ))" +"%Y%m%d%H")
 cp -f ${SCRIPTS}/setenv.bash ${DIRRUNWatcher}
 rm -f ${DIRRUNWatcher}/postWatcher.sh
 cat << EOSH >> ${DIRRUNWatcher}/postWatcher.sh 
-#PBS -N postWatcher
+#PBS -N Watcher.MONAN
 #PBS -q ${MPASSIT_QUEUE}
 #PBS -l select=1:ncpus=1:mpiprocs=1:ompthreads=1
 #PBS -l walltime=${MPASSIT_walltime}
@@ -368,36 +368,47 @@ cd ${DIRRUNWatcher}
 . ${DIRRUNWatcher}/setenv.bash 
 
 
-i=2
-
+iverify=2
+irm=1
 while true
 do
    hh=${YYYYMMDDHHi:8:2}
-   ii=\$(echo "\${i}-1" | bc)
-   currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-   datetopost=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${ii}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${ii}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${ii}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-   diag_name_to_verify=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES}L${N_MODEL_LEV}.nc
+   itopost=\$(echo "\${iverify}-1" | bc)
+   datetoverify=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${iverify}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${iverify}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${iverify}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+   datetopost=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${itopost}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${itopost}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${itopost}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+   datetoremove=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${irm}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${irm}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${irm}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+   diag_name_to_verify=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${datetoverify}.x${RES}L${N_MODEL_LEV}.nc
    diag_name_to_post=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${datetopost}.x${RES}L${N_MODEL_LEV}.nc
 
+   # Verify if next time was finished, then submit post to last one:
    if [ -s ${DIRRUN}/\${diag_name_to_verify} ]
    then
-      echo "submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${ii}"
-      ${SCRIPTS}/submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${ii}
-      i=\$((i+1))
+      echo "submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${itopost}"
+      ${SCRIPTS}/submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${itopost}
+      iverify=\$((iverify+1))
+   fi
+   
+   # Verifiy if the last submited post is done, then remove the post dir:
+   if [ -f ${DATAOUT}/${YYYYMMDDHHi}/Post/done_\${irm}.txt ]
+   then
+      rm -fr ${DIRHOMED}/runPost.${YYYYMMDDHHi}.\${datetoremove}
+      rm -f ${DATAOUT}/${YYYYMMDDHHi}/Post/done_\${irm}.txt
+      irm=\$((irm+1))
    fi
     
    
-   if [ \${i} -gt ${nfiles} ]
+   # If submitted all N-1 post files, then get out and sbmit the last one:
+   if [ \${itopost} -ge ${nfiles} ] && [ \${irm} -ge ${nfiles} ]
    then
       break
    fi
    sleep ${interval}
 done
 
-ii=\$(echo "\${i}-1" | bc)
-currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-datetopost=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${ii}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${ii}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${ii}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-diag_name_to_verify=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES}L${N_MODEL_LEV}.nc
+ii=\$(echo "\${iverify}-1" | bc)
+datetoverify=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${iverify}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${iverify}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${iverify}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+datetopost=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${itopost}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${itopost}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${itopost}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+diag_name_to_verify=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${datetoverify}.x${RES}L${N_MODEL_LEV}.nc
 diag_name_to_post=MONAN_DIAG_${MODERUN}_MOD_${EXP}_${YYYYMMDDHHi}_\${datetopost}.x${RES}L${N_MODEL_LEV}.nc
 diag_name_post=MONAN_DIAG_${MODERUN}_POS_${EXP}_${YYYYMMDDHHi}_\${datetopost}.x${RES}L${N_MODEL_LEV}.nc
 diag_name_templ=MONAN_DIAG_${MODERUN}_POS_${EXP}_${YYYYMMDDHHi}_%y4%m2%d2%h2.%n2.00.x${RES}L${N_MODEL_LEV}.nc
@@ -410,20 +421,10 @@ do
 done
 
 echo "Last one:"
-echo "submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${ii}"
-${SCRIPTS}/submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${ii}
+echo "submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${itopost}"
+${SCRIPTS}/submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} \${datetopost} \${itopost}
 
 
-for i in \$(seq 1 ${nfiles})
-do
-   while [ ! -f ${DATAOUT}/${YYYYMMDDHHi}/Post/done_\${i}.txt ]
-   do
-      sleep ${interval}
-   done
-   
-   rm -f ${DATAOUT}/${YYYYMMDDHHi}/Post/done_\${i}.txt
-   echo "[\$(date +%T)] Pos \${i}/${nfiles} concluido."
-done
 
 echo "Gerando gs para criar o template.ctl."
 rm -fr ${DIRRUNWatcher}/qctlinfo.gs
@@ -448,10 +449,10 @@ cp -f ${EXECS}/${MPASSITVERSION}/MPASSIT-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/P
 cp -f ${EXECS}/${MPASSITVERSION}/MPASSIT-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
 cp -f ${EXECS}/${MONANVERSION}/MONAN-VERSION.txt     ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
 
-rm -fr ${SCRIPTS}/clean.bash
-cat > ${SCRIPTS}/clean.bash <<EOGS
+rm -fr ${SCRIPTS}/cleanner.bash
+cat > ${SCRIPTS}/cleanner.bash <<EOGS
 #!/bin/bash
-#PBS -N postWatcher
+#PBS -N cleanner
 #PBS -q ${MPASSIT_QUEUE}
 #PBS -l select=1:ncpus=1:mpiprocs=1:ompthreads=1
 #PBS -l walltime=${MPASSIT_walltime}
@@ -464,12 +465,18 @@ sleep ${interval}
 rm -fr ${DIRRUNWatcher}
 rm -fr ${DIRHOMED}/runPost.${YYYYMMDDHHi}.*
 rm -fr ${DIRRUN}
+rm -fr ${DATAOUT}/${YYYYMMDDHHi}/Post/done_${nfiles}.txt
 
 
 EOGS
-chmod a+x ${SCRIPTS}/clean.bash
-qsub ${SCRIPTS}/clean.bash
-rm -fr ${SCRIPTS}/clean.bash
+
+while [ ! -f ${DATAOUT}/${YYYYMMDDHHi}/Post/done_${nfiles}.txt ]
+do
+   sleep ${interval}
+done
+chmod a+x ${SCRIPTS}/cleanner.bash
+qsub ${SCRIPTS}/cleanner.bash
+rm -fr ${SCRIPTS}/cleanner.bash
 EOSH
 
 chmod a+x ${DIRRUNWatcher}/postWatcher.sh

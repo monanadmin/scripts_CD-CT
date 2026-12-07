@@ -20,11 +20,11 @@ EXECS=${DIRHOMED}/execs;               mkdir -p ${EXECS}
 # Input variables:-----------------------------------------------------
 github_link_MONAN="https://github.com/monanadmin/MONAN-Model.git"   # Switch to your fork when you need to make changes or develop the model.
 github_link_MPASSIT="https://github.com/monanadmin/MONAN-MPASSIT.git"
-export monan_branch=2.0.0-rc
+export monan_branch=1.4.5
 export convertmpas_branch=1.2.0
 export mpassit_branch=1.0.0
 EXP=GFS                    # (EXP) Options: GFS or ERA.
-RES=655362                 # (RES_MESH) Options-Global:    40962 = 120km; 
+RES=2621442                 # (RES_MESH) Options-Global:    40962 = 120km; 
                            #                              163842 =  60km;
 			   #                              655362 =  30Km;
 			   #                             1024002 =  24km;
@@ -48,7 +48,7 @@ FCST=240                    # (FCST).
 #exit
 
 # STEP 3: Executing the Model run:
-time ${SCRIPTS}/3.run_model.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} 
+#time ${SCRIPTS}/3.run_model.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} 
 #exit
 
 # STEP 4: Executing the Post of Model run:
@@ -56,6 +56,3 @@ time ${SCRIPTS}/3.run_model.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
 #time ${SCRIPTS}/4.run_post_MPASSIT.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} 
 
 
-
-#time ${SCRIPTS}/make_postWatcher.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} 
-#time ${SCRIPTS}/submit_singlePost.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST} 2026080200.00.00 1

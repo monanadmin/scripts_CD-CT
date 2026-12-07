@@ -365,7 +365,7 @@ how_many_nodes ${nfiles} ${maxpostpernode}
 # Cria os diretorios e arquivos/links para cada saida do MPASSIT:
 export DIRRUNPOST=${DIRHOMED}/runPost.${YYYYMMDDHHi}.${YYYYMMDDHHMMSS}
 export DIRRUN=${DIRHOMED}/run.${YYYYMMDDHHi}
-rm -fr ${DIRRUNPOST}; mkdir -p ${DIRRUNPOST}
+mkdir -p ${DIRRUNPOST}
 cd ${DIRRUNPOST}
 
 if [[ $MODERUN == "R" ]]; then
