@@ -224,6 +224,12 @@ Example:
 
 ## History
 
+
+**1.7.0**
+
+- Added 2 meter relative humidity (rh2) variable on include_fields.diag.OPER and stream_list.atmosphere.diagnostics.OPER files
+- Added 1.4.6 directory on namelists/  --> (1.4.5 content  + rh2 variable on respective files) 
+
 **1.6.0**
 
 - Added backward compatibility with previous MONAN versions through namelist separation.
