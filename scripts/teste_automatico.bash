@@ -8,21 +8,6 @@ printf "        +-----------------------------------+\n"
 printf "        |  %-33s|\n" "Script de Testes Automatizados"
 printf "        +-----------------------------------+\n"
 echo ""
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes Operacionais"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes de Resolucao"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes de Debug"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes de Reprodutibilidade"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes de Compiladores"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Testes Simples"
-#printf "        +-----------------------------------+\n"
-#printf "        |  %-33s|\n" "Teste GERAR_P1"
-#printf "        +-----------------------------------+\n"
 echo ""
 echo "======================================================================"
 . setenv.bash
@@ -51,10 +36,6 @@ DATE_00Z=2026080100
 DATE_12Z=2026080112
 GERAR_P1_FCST=264 # Use 264 para a previsao completa de 11 dias.
 
-#node=12
-#$(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
-#chmod 755 stools/setenv_PBS_ian_intel.bash
-#----------------------------------------------------------------------
 
 #suit test
 RUN_OPERATIONAL=false
@@ -96,7 +77,7 @@ confirma=${confirma:-Y}
 if [[ ! "${confirma}" =~ ^[Yy]$ ]]
 then
    echo ""
-   echo -e "${RED}==>${NC} You pressed other key, Exiting......."
+   echo -e "${RED}==>${NC} You pressed another key, exiting program......."
    echo ""
    exit
 else 
@@ -582,7 +563,7 @@ function run_gerar_p1_tests {
     ACTIVE_TEST="GERAR_P1_${GERAR_P1_DATES[0]}"
 
     # Install and compile once, then run the full pipeline for each date.
-   # time ${SCRIPTS}/1.install_monan.bash ${github_link} ${monan_branch} ${convertmpas_branch}
+    time ${SCRIPTS}/1.install_monan.bash ${github_link} ${monan_branch} ${convertmpas_branch}
 
     for YYYYMMDDHHi in "${GERAR_P1_DATES[@]}"; do
         echo "===== GERAR_P1 DATE: ${YYYYMMDDHHi} ====="
