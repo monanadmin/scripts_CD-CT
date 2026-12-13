@@ -558,7 +558,7 @@ function run_gerar_p1_tests {
     local comp_label=INTEL
     local YYYYMMDDHHi
 
-    node=4
+    node=8
     $(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
     chmod 755 stools/setenv_PBS_ian_intel.bash
 
