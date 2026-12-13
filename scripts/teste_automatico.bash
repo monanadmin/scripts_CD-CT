@@ -380,7 +380,7 @@ function run_reproducibility_tests {
     RES=${RES_10KM}
     res_label=10KM
     YYYYMMDDHHi=${DATE_00Z}
-    FCST=24
+    FCST=120
 
     echo "===== REPRODUCIBILITY TESTS - ${comp_label}, ${res_label}, 00Z, ${FCST}H ====="
 
@@ -481,7 +481,7 @@ function run_compiler_tests {
     echo "===== COMPILER TESTS - 10 KM, 00Z, 24H ====="
 
     ACTIVE_TEST="GNU_00Z_24H_10KM"
-    node=12
+    node=8
     $(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
     chmod 755 stools/setenv_PBS_ian_intel.bash
     
@@ -535,7 +535,7 @@ function run_simple_tests {
     comp=intel
     comp_label=INTEL
     set_compiler ${comp}
-    FCST=06
+    FCST=24
     
     output_suffix="_TESTE_SIMPLES_${res_label}_${FCST}H_${comp_label}"
     
@@ -558,7 +558,7 @@ function run_gerar_p1_tests {
     local comp_label=INTEL
     local YYYYMMDDHHi
 
-    node=8
+    node=12
     $(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
     chmod 755 stools/setenv_PBS_ian_intel.bash
 
