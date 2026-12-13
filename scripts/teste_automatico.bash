@@ -4,27 +4,27 @@ trap 'echo -e "\n${RED}==>${NC} $(basename "$0") failed.\n"' ERR
 
 # Set environment variables exports:
 echo ""
-echo -e "\033[1;32m==>\033[0m Moduling environment for MONAN model...\n"
-
-echo "Testes Automatizados"
-echo ""
 printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes Operacionais"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes de Resolucao"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes de Debug"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes de Reprodutibilidade"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes de Compiladores"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Testes Simples"
-printf "        +-----------------------------------+\n"
-printf "        |  %-33s|\n" "Teste GERAR_P1"
+printf "        |  %-33s|\n" "Script de Testes Automatizados"
 printf "        +-----------------------------------+\n"
 echo ""
-
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes Operacionais"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes de Resolucao"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes de Debug"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes de Reprodutibilidade"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes de Compiladores"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Testes Simples"
+#printf "        +-----------------------------------+\n"
+#printf "        |  %-33s|\n" "Teste GERAR_P1"
+#printf "        +-----------------------------------+\n"
+echo ""
+echo "======================================================================"
 . setenv.bash
 
 # Standard directories variables:---------------------------------------
@@ -51,29 +51,6 @@ DATE_00Z=2026080100
 DATE_12Z=2026080112
 GERAR_P1_FCST=264 # Use 264 para a previsao completa de 11 dias.
 
-
-echo ""
-echo "-------------------------------------------------------------------"
-echo ""
-echo "github_link - "${github_link}
-echo "monan_branch - "${monan_branch}
-echo ""
-echo "-------------------------------------------------------------------"
-echo ""
-read -p "Please check github link and branch,  if OK press Y to continue [Y/n]" confirma
-confirma=${confirma:-Y}
-
-if [[ ! "${confirma}" =~ ^[Yy]$ ]]
-then
-   echo ""
-   echo -e "${RED}==>${NC} Github link or monan branch are wrong, exiting"
-   echo ""
-   exit
-else 
-    echo -e "${GREEN}==>${NC} Github link and monan branch wrong are OK"
-fi
-
-
 #node=12
 #$(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
 #chmod 755 stools/setenv_PBS_ian_intel.bash
@@ -87,6 +64,45 @@ RUN_COMPILERS=false
 RUN_REPRODUCIBILITY=false
 RUN_SIMPLE=false
 RUN_GERAR_P1=true 
+
+echo "======================================================================"
+echo ""
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "LISTANDO TESTES ATIVOS"
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "OPERACIONAL - "${RUN_OPERATIONAL}
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "RESOLUCAO - "${RUN_RESOLUTION}
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "DEBUG - "${RUN_DEBUG}
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "REPRODUTIBILIDADE - "${RUN_REPRODUCIBILITY}
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "COMPILADORES - "${RUN_COMPILERS}
+printf "        +-----------------------------------+\n"
+printf "        |  %-33s|\n" "GERAR_P1 - "${RUN_GERAR_P1}
+printf "        +-----------------------------------+\n"
+echo ""
+echo ""
+echo "======================================================================"
+echo ""
+echo "github_link - "${github_link}
+echo "monan_branch - "${monan_branch}
+echo ""
+echo ""
+read -p "Check information above, press Y to continue [Y/n]" confirma
+confirma=${confirma:-Y}
+
+if [[ ! "${confirma}" =~ ^[Yy]$ ]]
+then
+   echo ""
+   echo -e "${RED}==>${NC} You pressed other key, Exiting......."
+   echo ""
+   exit
+else 
+    echo -e "${GREEN}==>${NC}  Tests, github and branch are OK"
+fi
+
 
 # Datas iniciais fixas do GERAR_P1.
 GERAR_P1_DATES=(
