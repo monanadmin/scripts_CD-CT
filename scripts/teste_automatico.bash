@@ -23,8 +23,8 @@ EXECS=${DIRHOMED}/execs;               mkdir -p ${EXECS}
 #----------------------------------------------------------------------
 
 # Input variables:-----------------------------------------------------
-github_link="https://github.com/monanadmin/MONAN-Model.git"
-monan_branch=1.4.6
+github_link="https://github.com/robraz/MONAN-Model.git"
+monan_branch=monan-2.0-jedi
 convertmpas_branch=1.2.0
 EXP=GFS
 RES_10KM=5898242
@@ -38,13 +38,13 @@ GERAR_P1_FCST=264 # Use 264 para a previsao completa de 11 dias.
 
 
 #suit test
-RUN_OPERATIONAL=false
-RUN_RESOLUTION=false
-RUN_DEBUG=false
-RUN_COMPILERS=false
-RUN_REPRODUCIBILITY=false
+RUN_OPERATIONAL=true
+RUN_RESOLUTION=true
+RUN_DEBUG=true
+RUN_COMPILERS=true
+RUN_REPRODUCIBILITY=true
 RUN_SIMPLE=false
-RUN_GERAR_P1=true 
+RUN_GERAR_P1=false 
 
 echo "======================================================================"
 echo ""
@@ -74,6 +74,8 @@ echo ""
 read -p "Check information above, press Y to continue [Y/n]" confirma
 confirma=${confirma:-Y}
 
+echo ""
+
 if [[ ! "${confirma}" =~ ^[Yy]$ ]]
 then
    echo ""
@@ -81,7 +83,7 @@ then
    echo ""
    exit
 else 
-    echo -e "${GREEN}==>${NC}  Tests, github and branch are OK"
+    echo -e "${GREEN}==>${NC}  Active tests, github and branch are OK, keep going...."
 fi
 
 
@@ -196,7 +198,7 @@ write_final_report() {
             RES_30KM_48H_00Z_INTEL "    RES_30KM_48H_00Z_INTEL Test .............." \
             RES_24KM_48H_00Z_INTEL "    RES_24KM_48H_00Z_INTEL Test .............."
         report_group "Reproducibility ..................................." "${RUN_REPRODUCIBILITY}" \
-            REPRO_24H_00Z_10KM_INTEL "    Repro_24H_00Z_10KM_INTEL .................."
+            REPRO_120H_00Z_10KM_INTEL "    Repro_120H_00Z_10KM_INTEL .................."
         report_group "DEBUG Test ........................................" "${RUN_DEBUG}" \
             DEBUG_6H_00Z_10KM_INTEL "    DEBUG_6H_00Z_10KM_INTEL ..................."
         report_group "SIMPLE TEST ......................................." "${RUN_SIMPLE}" \
@@ -365,7 +367,7 @@ function run_debug_tests {
 function run_reproducibility_tests {
     echo ""
 
-    ACTIVE_TEST="REPRO_24H_00Z_10KM_INTEL"
+    ACTIVE_TEST="REPRO_120H_00Z_10KM_INTEL"
     node=12
     $(sed -i "s;MODEL_nnodes=.*$;MODEL_nnodes=${node};" stools/setenv_PBS_ian_intel.bash)
     chmod 755 stools/setenv_PBS_ian_intel.bash
