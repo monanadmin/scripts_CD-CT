@@ -83,7 +83,7 @@ then
    echo ""
    exit
 else 
-    echo -e "${GREEN}==>${NC}  Active tests, github and branch are OK, keep going...."
+    echo -e "${GREEN}==>${NC}  Active tests, github and branch are OK"
 fi
 
 
