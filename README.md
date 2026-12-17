@@ -225,6 +225,12 @@ Example:
 ## History
 
 
+**1.7.1**
+
+- Update namelist/develop/include_fields.diag.OPER with rh2 variable for MONAN develop
+- Update namelist/develop/stream_list.atmosphere.diagnostics.OPER with rh2 variable for MONAN develop
+ 
+
 **1.7.0**
 
 - Added 2 meter relative humidity (rh2) variable on include_fields.diag.OPER and stream_list.atmosphere.diagnostics.OPER files
