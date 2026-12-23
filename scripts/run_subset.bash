@@ -17,7 +17,7 @@ trap 'echo -e "\n${RED}==>${NC} $(basename "$0") failed.\n"' ERR
 #
 #-----------------------------------------------------------------------------#
 
-if [ $# -ne 5 ] && [ $# -ne 9 ]
+if [[ $# -ne 5 ]] && [[ $# -ne 9 ]]
 then
    echo ""
    echo "Instructions: execute the command below"
@@ -43,35 +43,35 @@ echo ""
 echo -e "\033[1;32m==>\033[0m Moduling environment for MONAN model...\n"
 . setenv.bash
 
-# Avisa caso usuario passe valores lon1 lon2 lat1 e lat2 mas não escolhe CUSTOM
-if [ $# -gt 5 ] && [ "${5}" != "CUSTOM" ]; then
-   echo -e "\n${YELLOW}==>${NC} Subset '${5}' does not use extra arguments. Ignoring: ${6} ${7} ${8} ${9}"
-fi
-
-# Teste dos lats e lons para o CUSTOM, se são numeros, faixa 
-if [ "${5}" = "CUSTOM" ]; then
+#------- Subset setup
+case "${5}" in
+ACC|AMS)
+   # Avisa caso usuario passe valores lon1 lon2 lat1 e lat2 mas não escolhe CUSTOM
+   if [[ $# -gt 5 ]]; then
+      echo -e "\n${YELLOW}==>${NC} Subset '${5}' does not use extra arguments. Ignoring: ${6} ${7} ${8} ${9}"
+   fi
+   case "${5}" in
+   ACC)
+      cdolatbox=266,302,6,28
+      ;;
+   AMS)
+      cdolatbox=274,329,-58,15
+      ;;
+   esac
+   ;;
+CUSTOM)
+   # Teste dos lats e lons para o CUSTOM, se são numeros, faixa
    for val in "${6}" "${7}" "${8}" "${9}"; do
       # aceita inteiros, decimais, com sinal
       if ! [[ "${val}" =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
          echo -e "\n${RED}==>${NC} ERROR: CUSTOM argument '${val}' is not a valid number."
-	 echo -e "Expected: lon1 lon2 lat1 lat2 (e.g., 305.8 316.8 -26.3 -18.7)\n"
+         echo -e "Expected: lon1 lon2 lat1 lat2 (e.g., 305.8 316.8 -26.3 -18.7)\n"
          exit 1
       fi
    done
-fi
-
-#------- Subset setup
-case ${5} in
-   ACC)
-   cdolatbox=266,302,6,28
-   ;;
-   AMS)
-   cdolatbox=274,329,-58,15
-   ;;  
-   CUSTOM)
    cdolatbox=${6},${7},${8},${9}
    ;;
-   *)
+*)
    echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
    echo -e  "${RED}==>${NC} Subset phase failed! Invalid subset. Please select ACC; AMS or CUSTOM\n"
    echo -e  "${RED}==>${NC} Exiting script. \n"
@@ -83,17 +83,6 @@ esac
 echo ""
 echo -e "---- Subset ----"
 echo ""
-
-# Standart directories variables:--------------------------------------
-DIRHOMES=$(dirname "$(pwd)");          mkdir -p ${DIRHOMES}  
-DIRHOMED=${DIR_DADOS}/scripts_CD-CT;   mkdir -p ${DIRHOMED}  
-export SCRIPTS=${DIRHOMES}/scripts;    mkdir -p ${SCRIPTS}
-DATAIN=${DIRHOMED}/datain;             mkdir -p ${DATAIN}
-DATAOUT=${DIRHOMED}/dataout;           mkdir -p ${DATAOUT}
-SOURCES=${DIRHOMES}/sources;           mkdir -p ${SOURCES}
-EXECS=${DIRHOMED}/execs;               mkdir -p ${EXECS}
-#----------------------------------------------------------------------
-
 
 # Input variables:--------------------------------------
 EXP=${1};         #EXP=GFS
@@ -128,19 +117,17 @@ printf -v t_strout "%02d:%02d:%02d" "$h" "$m" "$s"
 output_interval=${t_strouthor}
 nfiles=$(echo "$FCST/$output_interval + 1" | bc)
 
-# Definindo G ou R no MONAN_DIAG
-if [[ $MODERUN == "R" ]]; then
+# Definindo G ou R no MONAN_DIAG, based on the mesh name (RES_MESH).
+case "${RES}" in
+?*_?*|*[Ll][Aa][Cc])
    RORG=R
    echo -e "\n${GREEN}==>${NC} Create subset ${SUBSET} from regional simulation.\n"
-elif [[ $MODERUN == "G" ]]; then
+   ;;
+*)
    RORG=G
    echo -e "\n${GREEN}==>${NC} Create subset ${SUBSET} from global simulation.\n"
-else
-   echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
-   echo -e  "${RED}==>${NC} Subset phase fails! Please select MODERUN=R (Regional) or MODERUN=G (Global) in 'setenv.bash'.\n"
-   echo -e  "${RED}==>${NC} Exiting script. \n"
-   exit 1
-fi
+   ;;
+esac
 #------------------
 
 
@@ -166,7 +153,7 @@ do
    currentdate=$(date -d "${YYYYMMDDHHi:0:8} ${hh}:00:00 $(echo "(${i}-1)*${t_strout:0:2}" | bc) hours $(echo "(${i}-1)*${t_strout:3:2}" | bc) minutes $(echo "(${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
    diag_name=MONAN_DIAG_${RORG}_POS_${EXP}_${YYYYMMDDHHi}_${currentdate}.x${RES}L${NLEV}.nc
    echo "Testing: ${diag_name}"
-   if [ ! -e ${DATAOUT}/${YYYYMMDDHHi}/Post/${diag_name} ]; then
+   if [[ ! -e ${DATAOUT}/${YYYYMMDDHHi}/Post/${diag_name} ]]; then
       echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n" >&2
       echo -e  "${RED}==>${NC} [${0}] File not found: ${DATAOUT}/${YYYYMMDDHHi}/Post/${diag_name} \n" >&2
       exit 1
@@ -179,12 +166,15 @@ echo -e "\nPost files found. Running CDO...\n"
 node=1
 inicio=1
 fim=$((maxprodpernode <= nfiles ? maxprodpernode : nfiles))
-while [ ${inicio} -le ${nfiles} ]
+while [[ ${inicio} -le ${nfiles} ]]
 do
    rm -f ${DIRRUN}/Subset_node.${node}.sh
 
-   if [ ${SCHEDULER_SYSTEM} != "GENERIC" ]
-   then
+   case "${SCHEDULER_SYSTEM}" in
+   GENERIC)
+      echo "#!/bin/bash " > ${DIRRUN}/Subset_node.${node}.sh
+      ;;
+   *)
       sed -e "s,#JOBNAME#,MO.Subset${node},g;
       s,#NNODES#,${SUBSET_nnodes},g;
       s,#NCPUS#,${SUBSET_ncpus},g;
@@ -197,20 +187,22 @@ do
       s,#ERRORJOB#,${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${node}.e,g" \
       ${SCRIPTS}/stools/submit_${SYSTEM_KEY}.bash_TEMPLATE > \
       ${DIRRUN}/Subset_node.${node}.sh
-   else
-      echo "#!/bin/bash " > ${DIRRUN}/Subset_node.${node}.sh
-   fi
+      ;;
+   esac
 
 cat << EOSH >> ${DIRRUN}/Subset_node.${node}.sh
 
 cd ${DIRRUN}
 . ${SCRIPTS}/setenv.bash
 
-if [ ${SCHEDULER_SYSTEM} == "SLURM" ]; then
+case "${SCHEDULER_SYSTEM}" in
+SLURM)
    echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID"
-elif [ ${SCHEDULER_SYSTEM} == "PBS" ]; then
+   ;;
+PBS)
    echo "-- PBS_JOBID: \$PBS_JOBID"
-fi
+   ;;
+esac
 
 chmod 755 ${DIRRUN}/*
 
@@ -275,8 +267,11 @@ done
 node=0
 rm -f ${DIRRUN}/Subset_node.${node}.sh
 
-if [ ${SCHEDULER_SYSTEM} != "GENERIC" ]   
-then
+case "${SCHEDULER_SYSTEM}" in
+GENERIC)
+   echo "#!/bin/bash " > ${DIRRUN}/Subset_node.${node}.sh
+   ;;
+*)
    sed -e "s,#JOBNAME#,MO.Subset${node},g;
    s,#NNODES#,${SUBSET_nnodes},g;
    s,#NCPUS#,${SUBSET_ncpus},g;
@@ -289,20 +284,22 @@ then
    s,#ERRORJOB#,${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${node}.e,g" \
    ${SCRIPTS}/stools/submit_${SYSTEM_KEY}.bash_TEMPLATE > \
    ${DIRRUN}/Subset_node.${node}.sh
-   else
-      echo "#!/bin/bash " > ${DIRRUN}/Subset_node.${node}.sh
-fi
+   ;;
+esac
 
 cat << EOSH >> ${DIRRUN}/Subset_node.${node}.sh 
 
 cd ${DIRRUN}
 . ${SCRIPTS}/setenv.bash
 
-if [ ${SCHEDULER_SYSTEM} == "SLURM" ]; then
+case "${SCHEDULER_SYSTEM}" in
+SLURM)
    echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID"
-elif [ ${SCHEDULER_SYSTEM} == "PBS" ]; then
+   ;;
+PBS)
    echo "-- PBS_JOBID: \$PBS_JOBID"
-fi
+   ;;
+esac
 
 # Apenas para aguuardar os jobs paralelos...
 cp -f ${DIRRUN}/Subset_node.*.sh ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs
@@ -335,7 +332,7 @@ diag_name_templ=MONAN_DIAG_${RORG}_POS_${EXP}_${YYYYMMDDHHi}_%y4%m2%d2%h2.%n2.00
 diag_name_subset=MONAN_DIAG_${RORG}_POS_${EXP}_${YYYYMMDDHHi}_${YYYYMMDDHHi}.00.00.x${RES}_S_${SUBSET}L${NLEV}.nc
 
 # Remove old qctlinfo.gs
-if [ -e "${DIRRUN}/qctlinfo.gs" ]; then
+if [[ -e "${DIRRUN}/qctlinfo.gs" ]]; then
    rm -fr ${DIRRUN}/qctlinfo.gs
 fi
 cp -f ${SCRIPTS}/setenv.bash ${DIRRUN}
@@ -367,12 +364,15 @@ rm -fr ${DIRRUN}
 # -----jobid-----
 for ((n=1 ; n<total_nodes ; n++)) 
 do
-   if [ ${SCHEDULER_SYSTEM} = "SLURM" ]; then
+   case "${SCHEDULER_SYSTEM}" in
+   SLURM)
       : # Slurm já gera JOBID na submissão.
-   elif [ ${SCHEDULER_SYSTEM} = "PBS" ]; then
+      ;;
+   PBS)
       mv ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${n}.o ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${n}.o.${jobid[${n}]}
       mv ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${n}.e ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/logs/Subset_node.${n}.e.${jobid[${n}]}
-   fi
+      ;;
+   esac
 done
 
 chmod -R 755 ${DATAOUT}/${YYYYMMDDHHi}/${SUBSETDIR}/*
