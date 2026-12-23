@@ -16,82 +16,198 @@ umask 022
 #
 #-----------------------------------------------------------------------------#
 
-if [ $# -ne 4 -a $# -ne 1 ]
-then
+#--- Function that shows usage.
+function show_usage() {
+   echo " Usage: "
    echo ""
-   echo "Instructions: execute the command below"
+   echo " ${0} [-h] [-v VARTABLE] [-d OUTPUT_DIAG_INT] [-e EXP ] [-f FCST] \\"
+   echo "    [-l N_MODEL_LEV] [-r RES_MESH] [-t YYYYMMDDHH]"
    echo ""
-   echo "${0} EXP RES_MESH LABELI FCST"
+   echo " List of optional flags: "
    echo ""
-   echo "EXP         :: Initial or lateral boundary condition dataset (GFS or ERA)"
-   echo "RES_MESH    :: Number of horizontal grid cells (global) or regional mesh identifier (e.g., 655362 for the ~30 km mesh)"
-   echo "LABELI      :: Forecast initialization date and time (YYYYMMDDHH), e.g., 2026080100"
-   echo "FCST        :: Forecast length in hours (e.g., 24, 36, 48, etc.)"
+   echo " -h                  -- Shows this message."
+   echo " -v VARTABLE         -- Suffix for defining which version of the"
+   echo "                        stream_list_atmosphere.diagnostics template to use."
+   echo "                        The default is to not use any suffix."
    echo ""
-   echo "Example of a 24-hour forecast:"
-   echo "${0} GFS 655362 2026080100 24"
+   echo " List of **required** flags when -c is not set: "
    echo ""
-   exit
-fi
+   echo " -d OUTPUT_DIAG_INT  -- Output interval for diagnostic. The format must be"
+   echo "                        \"HH:MM:SS\""
+   echo " -e EXP              -- Meteorological drivers. Supported options are:"
+   echo "                        GFS - Global Forecast System analyses (NCEP)"
+   echo "                        ERA - Fifth Generation ECMWF Reanalysis (ECMWF)"
+   echo "                              ERA5 is synonym of ERA for this script."
+   echo " -f FCST             -- Simulation length in hours, e.g., 24 or 48."
+   echo " -l N_MODEL_LEV      -- Number of vertical levels for the output."
+   echo " -r RES_MESH         -- grid resolution and mesh. Standard options are:"
+   echo "                        65536002 - ~ 3 km, global)"
+   echo "                        5898242  - ~ 10 km, global)"
+   echo "                        2621442  - ~ 15 km, global)"
+   echo "                        1024002  - ~ 24 km, global)"
+   echo "                        655362   - ~ 30 km, global)"
+   echo "                        163842   - ~ 60 km, global)"
+   echo "                        40962    - ~ 120 km, global)"
+   echo "                        30km_LAC - 30km Latin America/Caribbean (excl. Mexico)"
+   echo "                        10km_LAC - 10km Latin America/Caribbean (excl. Mexico)"
+   echo "                        05km_LAC - 05km Latin America/Caribbean (excl. Mexico)"
+   echo " -t YYYYMMDDHH       -- Initial time. For example if 22 Sept 2025 00 UTC,"
+   echo "                        set it to: 2025092200"
+   echo ""
+}
+#---~---
 
-# Set environment variables exports:
-echo ""
-echo -e "\033[1;32m==>\033[0m Moduling environment for MONAN model...\n"
+
+
+
+#--- Default input variables:
+EXP=""
+RES_MESH=""
+YYYYMMDDHHi=""
+FCST=""
+N_MODEL_LEV=""
+OUTPUT_DIAG_INTERVAL=""
+VARTABLE=""
+#---~---
+
+
+#--- Parse arguments.
+while [[ ${#} > 0 ]]
+do
+   key="${1}"
+   case ${key} in
+   -d)
+      OUTPUT_DIAG_INTERVAL="${2}"
+      shift 2 # Past flag and argument
+      ;;
+   -e)
+      EXP="${2}"
+      shift 2 # past flag and argument
+      ;;
+   -f)
+      FCST="${2}"
+      shift 2 # past flag and argument
+      ;;
+   -h)
+      show_usage
+      exit 0
+      ;;
+   -l)
+      N_MODEL_LEV="${2}"
+      shift 2 # Past flag and argument
+      ;;
+   -r)
+      RES_MESH="${2}"
+      shift 2 # past flag and argument
+      ;;
+   -t)
+      YYYYMMDDHHi="${2}"
+      shift 2 # past flag and argument
+      ;;
+   -v)
+      VFIRST=$(echo ${2} | cut -c 1-1)
+      case "${VFIRST}" in
+         .) VARTABLE="${2}"  ;;
+         *) VARTABLE=".${2}" ;;
+      esac      
+      shift 2 # past flag and argument
+      ;;
+   *)
+      echo ""
+      echo " Option \"${key}\" is not valid."
+      echo ""
+      show_usage
+      echo ""
+      echo " *** FATAL ERROR! ***"
+      echo " Unknown key or key-value argument pair."
+      echo ""
+      exit 2
+      ;;
+   esac
+done
+#---~---
+
+
+#--- Set environment variables exports:
 . setenv.bash
+#---~---
+
+
+
+#---~---
+#   Make sure all required settings were provided.
+#---~---
+if [[ "${EXP}"                  == "" ]] || [[ "${RES_MESH}"             == "" ]] ||
+   [[ "${YYYYMMDDHHi}"          == "" ]] || [[ "${FCST}"                 == "" ]] ||
+   [[ "${N_MODEL_LEV}"          == "" ]] || [[ "${OUTPUT_DIAG_INTERVAL}" == "" ]]
+then
+   echo " This script requires some arguments to be set through flags."
+   show_usage
+   exit 2
+fi
+#---~---
+
+
+
+#---~---
+#   Make sure the driver is recognised.
+#---~---
+case "${EXP}" in
+ERA|ERA5)
+   echo -e "${GREEN}==>${NC} Initial/boundary conditions: ERA5.\n"
+   EXP="ERA"
+   ;;
+GFS)
+   echo -e "${GREEN}==>${NC} Initial/boundary conditions: GFS.\n"
+   ;;
+*)
+   echo -e "${RED}****** FATAL ERROR ******${NC} \n"
+   echo -e "${RED}==>${NC} EXP=\"${EXP}\" is not a recognised value.\n"
+   echo -e "${RED}==>${NC} See usage for valid options.\n"
+   show_usage
+   exit 2
+   ;;
+esac
+#---~---
+
+
+
+#---~---
+#   Decide whether this is a global or regional run.
+#---~---
+case "${RES_MESH}" in
+?*_?*|*[Ll][Aa][Cc])
+   echo -e "${GREEN}==>${NC} Regional simulation.\n"
+   RORG="R"
+   ;;
+*)
+   echo -e "${GREEN}==>${NC} Global simulation.\n"
+   RORG="G"
+   ;;
+esac
+#---~---
 
 echo ""
 echo "---- Run Post ----"
 echo ""
 
 
-# Standart directories variables:---------------------------------------
-DIRHOMES=$(dirname "$(pwd)");          mkdir -p ${DIRHOMES}  
-DIRHOMED=${DIR_DADOS}/scripts_CD-CT;   mkdir -p ${DIRHOMED}  
-export SCRIPTS=${DIRHOMES}/scripts;    mkdir -p ${SCRIPTS}
-DATAIN=${DIRHOMED}/datain;             mkdir -p ${DATAIN}
-DATAOUT=${DIRHOMED}/dataout;           mkdir -p ${DATAOUT}
-SOURCES=${DIRHOMES}/sources;           mkdir -p ${SOURCES}
-EXECS=${DIRHOMED}/execs;               mkdir -p ${EXECS}
-#----------------------------------------------------------------------
-
-# Input variables:--------------------------------------
-EXP=${1};         #EXP=GFS
-RES=${2};         #RES=1024002
-YYYYMMDDHHi=${3}; #YYYYMMDDHHi=2024042000
-FCST=${4};        #FCST=40
-#-------------------------------------------------------
+#--- Set and create standard directories
 mkdir -p ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+export DIRRUN=${DIRHOMED}/run.${YYYYMMDDHHi}; rm -fr ${DIRRUN}; mkdir -p ${DIRRUN}
+#---~---
 
 
-# Local variables--------------------------------------
+#--- Local variables
 START_DATE_YYYYMMDD="${YYYYMMDDHHi:0:4}-${YYYYMMDDHHi:4:2}-${YYYYMMDDHHi:6:2}"
 START_HH="${YYYYMMDDHHi:8:2}"
-maxpostpernode=30    # <------ qtde max de convert_mpas por no!
-VARTABLE=".OPER"
-export DIRRUN=${DIRHOMED}/run.${YYYYMMDDHHi}; rm -fr ${DIRRUN}; mkdir -p ${DIRRUN}
-N_MODEL_LEV=55
-NLEV=18
-#-------------------------------------------------------
+maxpostpernode=30    # <------ maximum number of convert_mpas tasks in each node
+#---~---
 
-# Variables for flex outpout interval from streams.atmosphere------------------------
-t_strout=$(cat ${SCRIPTS}/namelists/streams.atmosphere.TEMPLATE | sed -n '/<stream name="diagnostics"/,/<\/stream>/s/.*output_interval="\([^"]*\)".*/\1/p')
-t_stroutsec=$(echo ${t_strout} | awk -F: '{print ($1 * 3600) + ($2 * 60) + $3}')
-t_strouthor=$(echo "scale=4; (${t_stroutsec}/60)/60" | bc)
-#------------------------------------------------------------------------------------
-
-# Definindo G ou R no MONAN_DIAG
-if [[ $MODERUN == "R" ]]; then
-   RORG=R
-   echo -e "Post is running in Regional (limited-area) mode.\n"
-elif [[ $MODERUN == "G" ]]; then
-   RORG=G
-   echo -e "Post is running in Global mode.\n"
-else
-   echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"
-   echo -e  "${RED}==>${NC} Post fails! Please select MODERUN=R (Regional) or MODERUN=G (Global) in 'setenv.bash'.\n"
-   echo -e  "${RED}==>${NC} Exiting script. \n"
-   exit 1
-fi
+#--- Variables for flex output interval
+t_strout=${OUTPUT_DIAG_INTERVAL}
+t_stroutsec=`echo ${t_strout} | awk -F: '{print ($1 * 3600) + ($2 * 60) + $3}'`
+t_strouthor=`echo "scale=4; (${t_stroutsec}/60)/60" | bc`
 #------------------------------------------------------------------------------------
 
 
@@ -99,95 +215,158 @@ fi
 IFS=":" read -r h m s <<< "${t_strout}"
 printf -v t_strout "%02d:%02d:%02d" "$h" "$m" "$s"
 
-# Calculating default parameters for different resolutions
-# global mesh
-if [[ "$RES" == "40962" ]]; then  #120Km
-   NLAT=151 #180/1.2
-   NLON=301 #360/1.2
+
+#---~---
+# Calculate default parameters for different resolutions.
+# MLo: The original numbers assumed 1 degree ~ 100 km. Across latitude and near the 
+#      Equator, 1 degree ~ 111.2 km, so the regridded data ended up being slightly coarser 
+#      than it needed to be. To ensure an average grid mesh in regular lon/lat that is 
+#      close to the original resolution, we adopt the following approach:
+#
+#      - Global runs. Determine the average resolution based on the number of points in a
+#        full sphere (4*pi steradians), and pick the nearest integer number of points per 
+#        degree, using the logic below:
+#            delta_xy = sqrt( 4*pi * (180/pi)^2 / NumberOfPoints)
+#            PointsPerDegree = round(1/delta_xy)
+#            NLON = 360 * PointsPerDegree + 1
+#            NLAT = 180 * PointsPerDegree + 1
+#      - Regional runs. The number of points is not available, so we rely on the intended
+#        grid resolution. We follow the latitude resolution, even if the resolution may
+#        end up being too fine.
+#            delta = delta_xy / 111.2
+#            NLON  = round( ( lon_east  - lon_west  ) / delta ) + 1
+#            NLAT  = round( ( lat_north - lat_south ) / delta ) + 1
+#---~---
+case ${RES_MESH} in
+65536002)
+   #---~---
+   #   3 km, use 40 points per degree
+   #---~---
+   NLAT=7201
+   NLON=14401
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "163842" ]]; then  #60Km
-   NLAT=301 #180/0.6
-   NLON=601 #360/0.6
+   #---~---
+   ;;
+5898242)
+   #---~---
+   #   10 km, use 12 points per degree
+   #---~---
+   NLAT=2161
+   NLON=4321
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "655362" ]]; then  #30Km
-   NLAT=601 #180/0.3
-   NLON=1201 #360/0.3
+   #---~---
+   ;;
+2621442)
+   #---~---
+   #   15 km, use 8 points per degree
+   #---~---
+   NLAT=1441
+   NLON=2881
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "1024002" ]]; then  #24Km
-   NLAT=721  #180/0.25
-   NLON=1441 #360/0.25
+   #---~---
+   ;;
+1024002)
+   #---~---
+   #   24 km, use 5 points per degree
+   #---~---
+   NLAT=901
+   NLON=1801
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "2621442" ]]; then  #15Km
-   NLAT=1201 #180/0.15
-   NLON=2401 #360/0.15
+   #---~---
+   ;;
+655362)
+   #---~---
+   #   30 km, use 4 points per degree
+   #---~---
+   NLAT=721
+   NLON=1441
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "5898242" ]]; then  #10Km
-   NLAT=1801 #180/0.10
-   NLON=3601 #360/0.10
+   #---~---
+   ;;
+163842)
+   #---~---
+   #   60 km, use 2 points per degree
+   #---~---
+   NLAT=361
+   NLON=721
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "23592962" ]]; then  #5Km
-   NLAT=3601 #180/0.05
-   NLON=7201 #360/0.05
+   #---~---
+   ;;
+40962)
+   #---~---
+   #   120 km, use 1 point per degree
+   #---~---
+   NLAT=181
+   NLON=361
    STARTLAT=-90.0
    STARTLON=0.0
    ENDLAT=90.0
    ENDLON=360.0
-elif [[ "$RES" == "65536002" ]]; then  #3Km
-   NLAT=6001 #180/0.03 
-   NLON=12001 #360/0.03 
-   STARTLAT=-90.0
-   STARTLON=0.0
-   ENDLAT=90.0
-   ENDLON=360.0
-# regional mesh
-elif [[ "$RES" == "30km_LAC" ]]; then #30 km (AMS + Caribe)
-   NLAT=354     #106/0.3 +1
-   NLON=301     #90/0.3 +1
+   #---~---
+   ;;
+30km_LAC)
+   #---~---
+   #   30 km (Latin America/Caribbean, excl. Mexico)
+   #---~---
+   NLAT=394
+   NLON=335
    STARTLAT=-64.0
    ENDLAT=42
    STARTLON=254.0
    ENDLON=344.0
-elif [[ "$RES" == "10km_LAC" ]]; then #10 km (AMS + Caribe)
-   NLAT=1061   #106/0.1 +1
-   NLON=901   #90/0.1 +1
+   #---~---
+   ;;
+10km_LAC)
+   #---~---
+   #   10 km (Latin America/Caribbean, excl. Mexico)
+   #---~---
+   NLAT=1180
+   NLON=1002
    STARTLAT=-64.0
    ENDLAT=42.0
    STARTLON=254.0
    ENDLON=344.0
-elif [[ "$RES" == "05km_LAC" ]]; then #5 km (AMS + Caribe)
-   NLAT=2121    #106/0.05 +1
-   NLON=1801    #90/0.05 +1
+   #---~---
+   ;;
+05km_LAC)
+   #---~---
+   #   05 km (Latin America/Caribbean, excl. Mexico)
+   #---~---
+   NLAT=2358
+   NLON=2003
    STARTLAT=-64.0
    ENDLAT=42.0
    STARTLON=254.0
    ENDLON=344.0
-else
+   #---~---
+   ;;
+*)
    # Define convert_mpas target domain automatically from the grid file
    echo -e "Calculating convert_mpas target domain of personalized mesh...\n"
-   GRIDFILE="${DATAIN}/fixed/x1.${RES}.grid.nc"
+   GRIDFILE="${DATAIN}/fixed/x1.${RES_MESH}.grid.nc"
    MESH_RES_RAD=$(ncdump -v nominalMinDc "${GRIDFILE}" 2>/dev/null | awk '/nominalMinDc =/ {print $3; exit}')
    MESH_RES_KM=$(awk -v res="${MESH_RES_RAD}" 'BEGIN {printf "%.0f", res * 6371.0}')
    # Domain margin ("gordura")
    DOMAIN_MARGIN=2
-   GRID_SPACING=$(awk -v res="${MESH_RES_KM}" 'BEGIN {printf "%.1f", res / 100.0}')
+   GRID_SPACING=$(awk -v res="${MESH_RES_KM}" 'BEGIN {printf "%.1f", res / 111.2}')
    # Get minimum and maximum cell-center coordinates
    LAT_MIN_RAD=$(cdo -s infon -selname,latCell "${GRIDFILE}" 2>/dev/null | awk '/latCell/ {print $9; exit}')
    LAT_MAX_RAD=$(cdo -s infon -selname,latCell "${GRIDFILE}" 2>/dev/null | awk '/latCell/ {print $11; exit}')
@@ -214,32 +393,48 @@ else
    echo -e "  ENDLON         : ${ENDLON}"
    echo -e "  NLAT           : ${NLAT}"
    echo -e "  NLON           : ${NLON}\n"
-fi
-#-------------------------------------------------------
+   #---~---
+   ;;
+esac
+#---~---
 
-files_needed=("${SCRIPTS}/namelists/include_fields.diag${VARTABLE}" "${SCRIPTS}/namelists/convert_mpas.nml" "${SCRIPTS}/namelists/target_domain.TEMPLATE" "${EXECS}/convert_mpas" "${DATAOUT}/${YYYYMMDDHHi}/Pre/x1.${RES}.init.nc")
+# Retrieve N_ISOBARIC_LEV from t_iso_levels in Registry_isobaric.xml:
+if [[ -s ${MONANDIR}/src/core_atmosphere/diagnostics/Registry_isobaric.xml ]]
+then
+   N_ISOBARIC_LEV=$(grep "t_iso_levels" ${MONANDIR}/src/core_atmosphere/diagnostics/Registry_isobaric.xml | grep definition | cut -d\" -f4)
+else
+   N_ISOBARIC_LEV=18
+fi
+
+files_needed=("${SCRIPTS}/namelists/include_fields.diag${VARTABLE}" "${SCRIPTS}/namelists/convert_mpas.nml" "${SCRIPTS}/namelists/target_domain.TEMPLATE" "${EXECS}/convert_mpas" "${DATAOUT}/${YYYYMMDDHHi}/Pre/x1.${RES_MESH}.init.nc")
 for file in "${files_needed[@]}"
 do
-  if [ ! -s "${file}" ]
+  if [[ ! -s "${file}" ]]
   then
-    echo -e  "\n${RED}==>${NC} ***** ATTENTION *****\n"	  
+    echo -e  "\n${RED}==>${NC} ***** FATAL ERROR *****\n"  
     echo -e  "${RED}==>${NC} [${0}] At least the file ${file} was not generated. \n"
     exit 1
   fi
 done
 
-# Captura quantos arquivos do modelo tiverem para serem pos-processados e
-# quando nos serao necessarios para executar ${maxpostpernode} convert_mpas por no:
+#---~---
+# Tally the number of model output files to be postprocessed, and find out how
+# many nodes are needed to process ${maxpostpernode} convert_mpas runs per node:
 #nfiles=$(ls -l ${DATAOUT}/${YYYYMMDDHHi}/Model/MONAN*nc | wc -l)
 # from streams.atmosphere.TEMPLATE in diagnostics the output_interval is flexible
+#---~---
 output_interval=${t_strouthor}
 #nfiles=FCST/output_interval + 1(time zero file)
-nfiles=$(echo "$FCST/$output_interval + 1" | bc)
+nfiles=$(echo "${FCST}/${output_interval} + 1" | bc)
 echo "${nfiles} post to submit."
 echo "Max ${maxpostpernode} submits per nodes."
 how_many_nodes ${nfiles} ${maxpostpernode}
+#---~---
 
-# Cria os diretorios e arquivos/links para cada saida do convert_mpas:
+
+#---~---
+#   Make paths and create files/links for each convert_mpas output:
+#---~---
 cd ${DIRRUN}
 
 for ii in $(seq 1 ${nfiles})
@@ -249,30 +444,37 @@ do
    cp -f ${SCRIPTS}/setenv.bash ${DIRRUN}/dir.${i}
    cp -f ${SCRIPTS}/namelists/include_fields.diag${VARTABLE}  ${DIRRUN}/dir.${i}/include_fields.diag${VARTABLE}
    cp -f ${DIRRUN}/dir.${i}/include_fields.diag${VARTABLE} ${DIRRUN}/dir.${i}/include_fields
-   sed -e "s,#NISOLEV#,${NLEV},g;s,#NMODELLEV#,${N_MODEL_LEV},g" \
+   sed -e "s,#NISOLEV#,${N_ISOBARIC_LEV},g;s,#NMODELLEV#,${N_MODEL_LEV},g" \
       ${SCRIPTS}/namelists/convert_mpas.nml > ${DIRRUN}/dir.${i}/convert_mpas.nml
    sed -e "s,#NLAT#,${NLAT},g;s,#NLON#,${NLON},g;s,#STARTLAT#,${STARTLAT},g;s,#ENDLAT#,${ENDLAT},g;s,#STARTLON#,${STARTLON},g;s,#ENDLON#,${ENDLON},g;" \
       ${SCRIPTS}/namelists/target_domain.TEMPLATE > ${DIRRUN}/dir.${i}/target_domain
 
 done
+#---~---
+
 
 cd ${DIRRUN}
 chmod -R 755 ${DIRRUN}/*
 
-# Laco para criar os arquivos de submissao com os blocos de convertmpas para cada node:
 echo "scheduler system = " ${SCHEDULER_SYSTEM} 
 echo "system key = " ${SYSTEM_KEY}
 echo ""
-# Laco para criar os arquivos de submissao com os blocos de convertmpas para cada node:
+#---~---
+#   Loop that generates submission files that distributes chunks of convertmpas runs to
+# each node:
+#---~---
 node=1
 inicio=1   
 fim=$((maxpostpernode <= nfiles ? maxpostpernode : nfiles))
-while [ ${inicio} -le ${nfiles} ]
+while [[ ${inicio} -le ${nfiles} ]]
 do
    rm -f ${DIRRUN}/PostAtmos_node.${node}.sh
 
-   if [ ${SCHEDULER_SYSTEM} != "GENERIC" ]   
-   then
+   case "${SCHEDULER_SYSTEM}" in
+   GENERIC)
+      echo "#!/bin/bash " > ${DIRRUN}/PostAtmos_node.${node}.sh
+      ;;
+   *)
       sed -e "s,#JOBNAME#,MO.Pos${node},g;
       s,#NNODES#,${POST_nnodes},g;
       s,#NCPUS#,${POST_ncpus},g;
@@ -285,93 +487,96 @@ do
       s,#ERRORJOB#,${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e,g" \
       ${SCRIPTS}/stools/submit_${SYSTEM_KEY}.bash_TEMPLATE > \
       ${DIRRUN}/PostAtmos_node.${node}.sh
-   else
-      echo "#!/bin/bash " > ${DIRRUN}/PostAtmos_node.${node}.sh
-   fi
-   
-cat << EOSH >> ${DIRRUN}/PostAtmos_node.${node}.sh 
+      ;;
+   esac
 
-cd ${DIRRUN}
-. ${SCRIPTS}/setenv.bash
+   #---~---
+   #   Continue creating script that will actually run the degrib.
+   #---~---
+   cat 's/^      //' << EOSH >> ${DIRRUN}/PostAtmos_node.${node}.sh 
 
-if [ ${SCHEDULER_SYSTEM} == "SLURM" ]; then
-   echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID"
-elif [ ${SCHEDULER_SYSTEM} == "PBS" ]; then
-   echo "-- PBS_JOBID: \$PBS_JOBID"
-fi
+      cd ${DIRRUN}
+      . ${SCRIPTS}/setenv.bash
 
-chmod 755 ${DIRRUN}/*
+      case "${SCHEDULER_SYSTEM}" in
+         SLURM) echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID" ;;
+         PBS)   echo "-- PBS_JOBID: \$PBS_JOBID"       ;;
+      esac
 
-echo "Executing posts ${inicio} to ${fim} in node Node ${node}."
+      chmod 755 ${DIRRUN}/*
 
-for ii in \$(seq  ${inicio} ${fim})
-do
-   i=\$(printf "%04d" \${ii})
-   echo "Preparing post files \${i}"
-   cp -f ${DATAOUT}/${YYYYMMDDHHi}/Pre/x1.${RES}.init.nc ${DIRRUN}/dir.\${i} &
-   cp -f ${EXECS}/convert_mpas ${DIRRUN}/dir.\${i} &
-done
+      echo "Submitting posts ${inicio} to ${fim} to node ${node}."
 
-wait
+      for ii in \$(seq  ${inicio} ${fim})
+      do
+         i=\$(printf "%04d" \${ii})
+         echo "Preparing post files \${i}"
+         cp -f ${DATAOUT}/${YYYYMMDDHHi}/Pre/x1.${RES_MESH}.init.nc ${DIRRUN}/dir.\${i} &
+         cp -f ${EXECS}/convert_mpas ${DIRRUN}/dir.\${i} &
+      done
 
-for ii in \$(seq  ${inicio} ${fim})
-do
-   i=\$(printf "%04d" \${ii})
-   echo "Executing post \${i}"
-   cd ${DIRRUN}/dir.\${i}
-   chmod 755 *
-   hh=${YYYYMMDDHHi:8:2}
-   currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-   diag_name=MONAN_DIAG_${RORG}_MOD_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES}L${N_MODEL_LEV}.nc
-   echo ""
-   echo "executando convert mpas"
-   chmod 755 ${DATAOUT}/${YYYYMMDDHHi}/Model/*
-   time  ./convert_mpas x1.${RES}.init.nc ${DATAOUT}/${YYYYMMDDHHi}/Model/\${diag_name}  > convert_mpas.output & 
-   echo "./convert_mpas x1.${RES}.init.nc ${DATAOUT}/${YYYYMMDDHHi}/Model/\${diag_name} > convert_mpas.output"
-done
+      wait
 
-# necessario aguardar as rodadas em background
-wait
+      for ii in \$(seq  ${inicio} ${fim})
+      do
+         i=\$(printf "%04d" \${ii})
+         echo "Executing post \${i}"
+         cd ${DIRRUN}/dir.\${i}
+         chmod 755 *
+         hh=${YYYYMMDDHHi:8:2}
+         currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+         diag_name=MONAN_DIAG_${RORG}_MOD_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES_MESH}L${N_MODEL_LEV}.nc
+         echo ""
+         echo " = Running convert_mpas"
+         chmod 755 ${DATAOUT}/${YYYYMMDDHHi}/Model/*
+         time  ./convert_mpas x1.${RES_MESH}.init.nc ${DATAOUT}/${YYYYMMDDHHi}/Model/\${diag_name} > convert_mpas.output & 
+         echo "./convert_mpas x1.${RES_MESH}.init.nc ${DATAOUT}/${YYYYMMDDHHi}/Model/\${diag_name} > convert_mpas.output"
+      done
 
-for ii in \$(seq  ${inicio} ${fim})
-do
-   i=\$(printf "%04d" \${ii})
-   hh=${YYYYMMDDHHi:8:2}
-   currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
-   diag_name_post=MONAN_DIAG_${RORG}_POS_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES}L${N_MODEL_LEV}.nc
+      # Wait until all jobs running in background are finished.
+      wait
 
-   cd ${DIRRUN}/dir.\${i}
-   chmod 755 *
-   cp latlon.nc  ${DATAOUT}/${YYYYMMDDHHi}/Post/\${diag_name_post} >> convert_mpas.output & 
-   echo "cp latlon.nc  ${DATAOUT}/${YYYYMMDDHHi}/Post/\${diag_name_post}"  >> convert_mpas.output
-   
-done
+      for ii in \$(seq  ${inicio} ${fim})
+      do
+         i=\$(printf "%04d" \${ii})
+         hh=${YYYYMMDDHHi:8:2}
+         currentdate=\$(date -d "${YYYYMMDDHHi:0:8} \${hh}:00:00 \$(echo "(\${i}-1)*${t_strout:0:2}" | bc) hours \$(echo "(\${i}-1)*${t_strout:3:2}" | bc) minutes \$(echo "(\${i}-1)*${t_strout:6:2}" | bc) seconds" +"%Y%m%d%H.%M.%S")
+         diag_name_post=MONAN_DIAG_${RORG}_POS_${EXP}_${YYYYMMDDHHi}_\${currentdate}.x${RES_MESH}L${N_ISOBARIC_LEV}.nc
+         
+         cd ${DIRRUN}/dir.\${i}
+         chmod 755 *
+         cp latlon.nc  ${DATAOUT}/${YYYYMMDDHHi}/Post/\${diag_name_post} >> convert_mpas.output & 
+         echo "cp latlon.nc  ${DATAOUT}/${YYYYMMDDHHi}/Post/\${diag_name_post}"  >> convert_mpas.output
+         
+      done
  
-wait
+      wait
 
 EOSH
-  
+   #--- WARNING! Do not indent the EOSH above, otherwise the heredoc will miss it.
+
+
    chmod a+x ${DIRRUN}/PostAtmos_node.${node}.sh
    chmod 755 ${DIRRUN}/*
    cp -f ${DIRRUN}/PostAtmos_node.${node}.sh ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
    chmod 755 ${DATAOUT}/${YYYYMMDDHHi}/Post/*
    case "${SCHEDULER_SYSTEM}" in
-      SLURM)
-         echo -e "${GREEN}==>${NC} sbatch PostAtmos_node.${node}.sh"
-         jobid[${node}]=$(sbatch --parsable ${DIRRUN}/PostAtmos_node.${node}.sh)
-         echo "JobId node ${node} = ${jobid[${node}]} , convert_mpas ${inicio} to ${fim}"
-         echo ""
-         ;;
-       PBS)         
-         echo -e "${GREEN}==>${NC} qsub PostAtmos_node.${node}.sh...\n"
-         cd ${DIRRUN}
- 	 jobid[${node}]=$(qsub ${DIRRUN}/PostAtmos_node.${node}.sh | cut -d '.' -f1)
-         jobid[${node}]=${jobid[${node}]%%.*}
-         ;;
-#      GENERIC)
-#         echo "Nenhum gerenciador detectado"
-#         ${DIRRUN}/PostAtmos_node.${node}.sh
-#         ;;
+   SLURM)
+      echo -e "${GREEN}==>${NC} sbatch PostAtmos_node.${node}.sh"
+      jobid[${node}]=$(sbatch --parsable ${DIRRUN}/PostAtmos_node.${node}.sh)
+      echo "JobId node ${node} = ${jobid[${node}]} , convert_mpas ${inicio} to ${fim}"
+      echo ""
+      ;;
+   PBS)         
+      echo -e "${GREEN}==>${NC} qsub PostAtmos_node.${node}.sh...\n"
+      cd ${DIRRUN}
+      jobid[${node}]=$(qsub ${DIRRUN}/PostAtmos_node.${node}.sh | cut -d '.' -f1)
+      jobid[${node}]=${jobid[${node}]%%.*}
+      ;;
+#  GENERIC)
+#     echo "Nenhum gerenciador detectado"
+#     ${DIRRUN}/PostAtmos_node.${node}.sh
+#     ;;
    esac
   
    inicio=$((fim + 1))
@@ -383,21 +588,27 @@ done
 
 total_nodes=${node}
 
-# Dependencias JobId:
+#--- Set JobId dependencies:
 dependency="afterok"
 for job_id in "${jobid[@]}"
 do
    dependency="${dependency}:${job_id}"
 done
+#---~---
 
 
-# Script final , para conferir todos os arquivos, criar o template final  e apagar o diretorio DIRRUN
+#---~---
+#   Last script, which will check all files, generate the template file and delete the 
+# working directory (DIRRUN).
+#---~---
 node=0
 rm -f ${DIRRUN}/PostAtmos_node.${node}.sh
 
-
-if [ ${SCHEDULER_SYSTEM} != "GENERIC" ]   
-then
+case "${SCHEDULER_SYSTEM}" in
+GENERIC)
+   echo "#!/bin/bash " > ${DIRRUN}/PostAtmos_node.${node}.sh
+   ;;
+*)
    sed -e "s,#JOBNAME#,MO.Pos${node},g;
    s,#NNODES#,${POST_nnodes},g;
    s,#NCPUS#,${POST_ncpus},g;
@@ -410,74 +621,91 @@ then
    s,#ERRORJOB#,${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e,g" \
    ${SCRIPTS}/stools/submit_${SYSTEM_KEY}.bash_TEMPLATE > \
    ${DIRRUN}/PostAtmos_node.${node}.sh
-else
-   echo "#!/bin/bash " > ${DIRRUN}/PostAtmos_node.${node}.sh
-fi
+   ;;
+esac
 
-cat << EOSH >> ${DIRRUN}/PostAtmos_node.${node}.sh 
+#---~---
+#   Continue preparing script for transferring output to the right places.
+#---~---
+cat 's/^   //' << EOSH >> ${DIRRUN}/PostAtmos_node.${node}.sh 
 
-cd ${DIRRUN}
-. ${SCRIPTS}/setenv.bash
+   DIRRUN="${DIRRUN}"
 
-if [ ${SCHEDULER_SYSTEM} == "SLURM" ]; then
-   echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID"
-elif [ ${SCHEDULER_SYSTEM} == "PBS" ]; then
-   echo "-- PBS_JOBID: \$PBS_JOBID"
-fi
+   cd \${DIRRUN}
+   . ${SCRIPTS}/setenv.bash
 
-# Saving important files to the logs directory:
-cp -f ${EXECS}/CONVMPAS-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post
-cp -f ${EXECS}/CONVMPAS-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DIRRUN}/dir.0001/target_domain ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DIRRUN}/dir.0001/convert_mpas.nml ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DIRRUN}/dir.0001/include_fields ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DIRRUN}/dir.0001/convert_mpas.output ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DIRRUN}/PostAtmos_node.*.sh ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DATAOUT}/${YYYYMMDDHHi}/Model/logs/* ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
-cp -f ${DATAOUT}/${YYYYMMDDHHi}/Model/MONAN-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   case "${SCHEDULER_SYSTEM}" in
+      SLURM) echo "-- SLURM_JOB_ID: \$SLURM_JOB_ID" ;;
+      PBS)   echo "-- PBS_JOBID: \$PBS_JOBID" ;;
+   esac
 
-
-cd ${DIRRUN}/..
-rm -fr ${DIRRUN}
-
+   # Save important files to the logs directory:
+   cp -f \${EXECS}/CONVMPAS-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post
+   cp -f \${EXECS}/CONVMPAS-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DIRRUN}/dir.0001/target_domain ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DIRRUN}/dir.0001/convert_mpas.nml ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DIRRUN}/dir.0001/include_fields ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DIRRUN}/dir.0001/convert_mpas.output ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DIRRUN}/PostAtmos_node.*.sh ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DATAOUT}/${YYYYMMDDHHi}/Model/logs/* ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
+   cp -f \${DATAOUT}/${YYYYMMDDHHi}/Model/MONAN-VERSION.txt ${DATAOUT}/${YYYYMMDDHHi}/Post/logs
 
 EOSH
+#--- WARNING! Do not indent the EOSH above, otherwise the heredoc will miss it.
+
 chmod a+x ${DIRRUN}/PostAtmos_node.${node}.sh
 
 
 case "${SCHEDULER_SYSTEM}" in
-   SLURM)
-      echo -e "${GREEN}==>${NC} sbatch PostAtmos_node.${node}.sh...\n"
-      cd ${DIRRUN}
-      sbatch --wait --dependency=${dependency} ${DIRRUN}/PostAtmos_node.${node}.sh 
-      ;;
-    PBS)
-      echo -e "${GREEN}==>${NC} qsub PostAtmos_node.${node}.sh...\n"
-      cd ${DIRRUN}
-      JOBID=$(qsub -W depend=${dependency} -W block=true ${DIRRUN}/PostAtmos_node.${node}.sh)
-      JOBID=${JOBID%%.*}
-      mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.o ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.o.${JOBID}
-      mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e.${JOBID}
-      ;;
-#   GENERIC)
-#      echo "Nenhum gerenciador detectado"
-#      ${DIRRUN}/PostAtmos_node.${node}.sh
-#      ;;
+SLURM)
+   echo -e "${GREEN}==>${NC} sbatch PostAtmos_node.${node}.sh...\n"
+   cd ${DIRRUN}
+   sbatch --wait --dependency=${dependency} ${DIRRUN}/PostAtmos_node.${node}.bash 
+   ;;
+PBS)
+   echo -e "${GREEN}==>${NC} qsub PostAtmos_node.${node}.sh...\n"
+   cd ${DIRRUN}
+   JOBID=$(qsub -W depend=${dependency} -W block=true ${DIRRUN}/PostAtmos_node.${node}.sh)
+   JOBID=${JOBID%%.*}
+   mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.o ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.o.${JOBID}
+   mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node.${node}.e.${JOBID}
+   ;;
+#GENERIC)
+#   echo "No job manager detected."
+#   ${DIRRUN}/PostAtmos_node.${node}.sh
+#   ;;
 esac
 
 
-#CR: passar este scriptpara dentro do script PostAtmos_node.0.sh, submetido.
-cd ${SCRIPTS}
-chmod -R 755 ${DATAOUT}/${YYYYMMDDHHi}/Post/*
-time ${SCRIPTS}/make_template.bash ${EXP} ${RES} ${YYYYMMDDHHi} ${FCST}
+#--- Make sure VARTABLE has the leading "-v" if not empty.
+if [[ "${VARTABLE}" == "" ]]
+then
+   dv_VARTABLE=""
+else
+   dv_VARTABLE="-v ${VARTABLE}"
+fi
+#---~---
 
-for ((n=1 ; n<total_nodes ; n++)) 
+#CR: Append this script to script PostAtmos_node.0.sh, which has been submitted.
+cd ${SCRIPTS}
+chmod 755 ${DATAOUT}/${YYYYMMDDHHi}/Post/*
+time ${SCRIPTS}/make_template.bash ${dv_VARTABLE} -d ${OUTPUT_DIAG_INTERVAL} -e ${EXP}     \
+   -f ${FCST} -r ${RES_MESH} -t ${YYYYMMDDHHi}
+
+for ((n=0 ; n<total_nodes ; n++)) 
 do
-   if [ ${SCHEDULER_SYSTEM} = "SLURM" ]; then
-      : # Slurm já gera JOBID na submissão.
-   elif [ ${SCHEDULER_SYSTEM} = "PBS" ]; then
+   case "${SCHEDULER_SYSTEM}" in
+   SLURM) # Do nothing. SLURM already accounts for the job ID during submission.
+      :
+      ;;
+   PBS)
+   
       mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node."${n}".o ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node."${n}".o.${jobid[${n}]}
       mv ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node."${n}".e ${DATAOUT}/${YYYYMMDDHHi}/Post/logs/PostAtmos_node."${n}".e.${jobid[${n}]}
-fi
+      ;;
+   esac
 done
 echo -e "\n$(basename "$0") completed successfully.\n"
+
+cd ${DIRHOMES}
+rm -fr ${DIRRUN}
